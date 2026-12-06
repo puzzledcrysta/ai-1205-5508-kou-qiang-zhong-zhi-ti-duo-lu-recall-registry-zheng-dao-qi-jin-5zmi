@@ -1,0 +1,19 @@
+{
+  "catalog_policy_id": "nmpa-implant-2026",
+  "rrf_smooth_k": 25,
+  "channel_blend": {
+    "fixture_lex": 0.35,
+    "taper_spec": 0.35,
+    "clinic_hist": 0.30
+  },
+  "ips_propensity_floor": 0.12,
+  "ips_gamma": 0.85,
+  "variance_eps": 1e-8,
+  "softmax_temperature": 0.95,
+  "veto_severity_order": [
+    "RECALLED_BATCH",
+    "CERT_EXPIRED",
+    "SCOPE_MISMATCH",
+    "COLD_STORAGE_HOLD"
+  ]
+}

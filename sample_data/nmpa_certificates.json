@@ -1,0 +1,68 @@
+{
+  "initial_cert_ledger": {
+    "eval_ts": 1768000000,
+    "certificates": [
+      {
+        "cert_no": "NMPA-2022-3170101",
+        "fixture_id": "IMP-STR-BLT-4110",
+        "valid_until_ts": 1799000000,
+        "recalled_batch": false,
+        "scope_approved": true,
+        "storage_hold": false
+      },
+      {
+        "cert_no": "NMPA-2022-3170101",
+        "fixture_id": "IMP-STR-BLT-3312",
+        "valid_until_ts": 1799000000,
+        "recalled_batch": false,
+        "scope_approved": true,
+        "storage_hold": false
+      },
+      {
+        "cert_no": "NMPA-2022-3170202",
+        "fixture_id": "IMP-NOB-ACT-4310",
+        "valid_until_ts": 1799000000,
+        "recalled_batch": false,
+        "scope_approved": true,
+        "storage_hold": false
+      },
+      {
+        "cert_no": "NMPA-2021-3170303",
+        "fixture_id": "IMP-OST-TS3-4510",
+        "valid_until_ts": 1767500000,
+        "recalled_batch": false,
+        "scope_approved": true,
+        "storage_hold": false
+      },
+      {
+        "cert_no": "NMPA-2023-3170404",
+        "fixture_id": "IMP-DEN-SL-4110",
+        "valid_until_ts": 1805000000,
+        "recalled_batch": false,
+        "scope_approved": true,
+        "storage_hold": false
+      }
+    ]
+  },
+  "updated_cert_revocation": {
+    "eval_ts": 1768001000,
+    "certificates": [
+      {
+        "cert_no": "NMPA-2022-3170101",
+        "fixture_id": "IMP-STR-BLT-4110",
+        "valid_until_ts": 1767900000,
+        "recalled_batch": true,
+        "scope_approved": false,
+        "storage_hold": true
+      },
+      {
+        "cert_no": "NMPA-2022-3170101",
+        "fixture_id": "IMP-STR-BLT-3312",
+        "valid_until_ts": 1767900000,
+        "recalled_batch": false,
+        "scope_approved": true,
+        "storage_hold": false
+      }
+    ]
+  }
+}

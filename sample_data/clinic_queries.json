@@ -1,0 +1,24 @@
+{
+  "queries": [
+    {
+      "query_id": "DENT-Q-MOLAR-01",
+      "clinic_id": "CLINIC-BJ-01",
+      "search_text": "士卓曼骨水平 4.1*10 锥形种植体",
+      "target_diameter_mm": 4.1,
+      "target_length_mm": 10.0,
+      "bone_density": "D3",
+      "preferred_connection": "CONICAL_HEX",
+      "relevant_fixtures": ["IMP-DEN-SL-4110", "IMP-NOB-ACT-4310", "IMP-STR-BLT-4110"]
+    },
+    {
+      "query_id": "DENT-Q-ANTERIOR-02",
+      "clinic_id": "CLINIC-SH-02",
+      "search_text": "士卓曼blt 3.3*12 窄径",
+      "target_diameter_mm": 3.3,
+      "target_length_mm": 12.0,
+      "bone_density": "D2",
+      "preferred_connection": "CONICAL_CROSSFIT",
+      "relevant_fixtures": ["IMP-STR-BLT-3312"]
+    }
+  ]
+}

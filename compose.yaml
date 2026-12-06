@@ -1,0 +1,17 @@
+services:
+  dental-implant-recall:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      PYTHONPATH: /app/src
+      DENTAL_CERT_DB: /app/ledger/dental_certs.db
+      DENTAL_AUDIT_DIR: /app/ledger/audits
+      IMPLANT_POLICY_JSON: /app/configs/implant_catalog_policy.json
+    ports:
+      - "${PORT:-18508}:8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

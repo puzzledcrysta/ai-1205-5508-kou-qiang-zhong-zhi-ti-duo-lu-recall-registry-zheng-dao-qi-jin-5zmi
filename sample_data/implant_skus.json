@@ -1,0 +1,94 @@
+{
+  "alias_equivalences": [
+    ["straumann blt", "士卓曼骨水平", "士卓曼blt", "blt_cone"],
+    ["nobel active", "诺贝尔active", "诺贝尔活跃锥形"],
+    ["osstem tsiii", "奥齿泰ts3", "奥齿泰三代"],
+    ["ø4.1x10mm", "4.1*10", "4.1x10", "d41_l10"],
+    ["ø3.3x12mm", "3.3*12", "3.3x12", "d33_l12"],
+    ["ø4.5x10mm", "4.5*10", "4.5x10", "d45_l10"]
+  ],
+  "implants": [
+    {
+      "fixture_id": "IMP-STR-BLT-4110",
+      "brand": "Straumann BLT",
+      "model_name": "士卓曼骨水平锥柱状种植体 Ø4.1x10mm",
+      "surface": "SLActive",
+      "connection_type": "CONICAL_CROSSFIT",
+      "diameter_mm": 4.1,
+      "length_mm": 10.0,
+      "bone_density_classes": ["D2", "D3"],
+      "spec_aliases": ["士卓曼骨水平", "4.1*10"],
+      "clinical_score": 0.94,
+      "portal_slot": 1,
+      "portal_propensity": 0.89,
+      "cert_no": "NMPA-2022-3170101"
+    },
+    {
+      "fixture_id": "IMP-NOB-ACT-4310",
+      "brand": "Nobel Active",
+      "model_name": "诺贝尔Active锥形自攻种植体 Ø4.3x10mm",
+      "surface": "TiUnite",
+      "connection_type": "CONICAL_HEX",
+      "diameter_mm": 4.3,
+      "length_mm": 10.0,
+      "bone_density_classes": ["D3", "D4"],
+      "spec_aliases": ["诺贝尔active", "4.3*10"],
+      "clinical_score": 0.96,
+      "portal_slot": 7,
+      "portal_propensity": 0.22,
+      "cert_no": "NMPA-2022-3170202"
+    },
+    {
+      "fixture_id": "IMP-OST-TS3-4510",
+      "brand": "Osstem TSIII",
+      "model_name": "奥齿泰TS3 SA表面种植体 Ø4.5x10mm",
+      "surface": "SA",
+      "connection_type": "CONICAL_HEX",
+      "diameter_mm": 4.5,
+      "length_mm": 10.0,
+      "bone_density_classes": ["D2", "D3"],
+      "spec_aliases": ["奥齿泰ts3", "4.5*10"],
+      "clinical_score": 0.85,
+      "portal_slot": 3,
+      "portal_propensity": 0.62,
+      "cert_no": "NMPA-2021-3170303"
+    },
+    {
+      "fixture_id": "IMP-DEN-SL-4110",
+      "brand": "Dentium SuperLine",
+      "model_name": "登腾SuperLine双螺纹种植体 Ø4.1x10mm",
+      "surface": "SLA",
+      "connection_type": "CONICAL_HEX",
+      "diameter_mm": 4.1,
+      "length_mm": 10.0,
+      "bone_density_classes": ["D2", "D3", "D4"],
+      "spec_aliases": ["4.1*10", "4.1x10"],
+      "clinical_score": 0.92,
+      "portal_slot": 8,
+      "portal_propensity": 0.19,
+      "cert_no": "NMPA-2023-3170404"
+    },
+    {
+      "fixture_id": "IMP-STR-BLT-3312",
+      "brand": "Straumann BLT",
+      "model_name": "士卓曼骨水平窄径种植体 Ø3.3x12mm",
+      "surface": "SLActive",
+      "connection_type": "CONICAL_CROSSFIT",
+      "diameter_mm": 3.3,
+      "length_mm": 12.0,
+      "bone_density_classes": ["D1", "D2"],
+      "spec_aliases": ["士卓曼blt", "3.3*12"],
+      "clinical_score": 0.90,
+      "portal_slot": 5,
+      "portal_propensity": 0.34,
+      "cert_no": "NMPA-2022-3170101"
+    }
+  ],
+  "clinic_orders": [
+    {"clinic_id": "CLINIC-BJ-01", "fixture_id": "IMP-DEN-SL-4110", "order_count": 42, "success_rate": 0.98},
+    {"clinic_id": "CLINIC-BJ-01", "fixture_id": "IMP-NOB-ACT-4310", "order_count": 28, "success_rate": 0.97},
+    {"clinic_id": "CLINIC-BJ-01", "fixture_id": "IMP-STR-BLT-4110", "order_count": 15, "success_rate": 0.95},
+    {"clinic_id": "CLINIC-SH-02", "fixture_id": "IMP-STR-BLT-3312", "order_count": 35, "success_rate": 0.99},
+    {"clinic_id": "CLINIC-SH-02", "fixture_id": "IMP-OST-TS3-4510", "order_count": 18, "success_rate": 0.93}
+  ]
+}
