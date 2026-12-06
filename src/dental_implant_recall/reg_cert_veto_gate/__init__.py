@@ -1,11 +1,58 @@
 """M4: NMPA registration certificate expiry and batch recall veto gate."""
 
-from .contracts import CertEpochSnapshot, CertVetoDecision, NmpaCertificateEntry
-from .service import RegCertVetoGateService
+from .contracts import (
+    ADMISSION_ADMITTED,
+    ADMISSION_BLOCKED,
+    CERT_LEDGER_MISSING,
+    CERT_NEAR_EXPIRY_RENEWAL_PENDING,
+    CERT_RENEWAL_REJECTED,
+    GATE_CRITERIA_ID,
+    RENEWAL_STATUS_APPROVED,
+    RENEWAL_STATUS_NONE,
+    RENEWAL_STATUS_PENDING,
+    RENEWAL_STATUS_REJECTED,
+    CertEpochSnapshot,
+    CertVetoDecision,
+    NmpaCertificateEntry,
+    OrderGateContext,
+    OrderGateResult,
+    normalize_renewal_status,
+)
+from .renewal_policy import (
+    CRITERIA_SUMMARY,
+    GATE_RULE_STATEMENTS,
+    adjudicate_certificate_at_purchase,
+    adjudicate_order_gate,
+    adjudicate_near_expiry_renewal,
+    evaluate_order_renewal_gate,
+    gate_policy_params,
+)
+from .service import RegCertVetoGateService, parse_certificate_entries
 
 __all__ = [
     "NmpaCertificateEntry",
     "CertVetoDecision",
     "CertEpochSnapshot",
+    "OrderGateContext",
+    "OrderGateResult",
     "RegCertVetoGateService",
+    "parse_certificate_entries",
+    "adjudicate_order_gate",
+    "adjudicate_certificate_at_purchase",
+    "adjudicate_near_expiry_renewal",
+    "evaluate_order_renewal_gate",
+    "gate_policy_params",
+    "normalize_renewal_status",
+    "CRITERIA_SUMMARY",
+    "GATE_RULE_STATEMENTS",
+    "GATE_CRITERIA_ID",
+    "CERT_LEDGER_MISSING",
+    "CERT_NEAR_EXPIRY_RENEWAL_PENDING",
+    "CERT_RENEWAL_REJECTED",
+    "RENEWAL_STATUS_NONE",
+    "RENEWAL_STATUS_PENDING",
+    "RENEWAL_STATUS_APPROVED",
+    "RENEWAL_STATUS_REJECTED",
+    "ADMISSION_ADMITTED",
+    "ADMISSION_BLOCKED",
 ]

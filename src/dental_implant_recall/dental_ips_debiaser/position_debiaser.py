@@ -11,7 +11,7 @@ from dental_implant_recall.dental_ips_debiaser.contracts import (
 )
 from dental_implant_recall.fixture_lex_channel.contracts import ImplantSkuSpec
 from dental_implant_recall.implant_rrf_merger.contracts import MergedImplantScore
-from dental_implant_recall.reg_cert_veto_gate.contracts import CertEpochSnapshot
+from dental_implant_recall.reg_cert_veto_gate.contracts import CertEpochSnapshot, OrderGateResult
 
 
 def filter_and_debias_implants(
@@ -19,10 +19,17 @@ def filter_and_debias_implants(
     catalog: dict[str, ImplantSkuSpec],
     cert_epoch: CertEpochSnapshot | None,
     policy: DentalPolicySettings,
+    order_gate: OrderGateResult | None = None,
 ) -> tuple[list[CompliantImplantChoice], list[str], dict[str, str]]:
-    """Apply NMPA cert veto gate and gamma-clipped IPS position debiasing."""
-    vetoed_set = cert_epoch.vetoed_fixtures if cert_epoch else frozenset()
-    decisions = cert_epoch.decisions if cert_epoch else {}
+    """Apply NMPA cert veto gate (edition epoch + order-time renewal ruling) and IPS debiasing."""
+    vetoed_set = set(cert_epoch.vetoed_fixtures if cert_epoch else frozenset())
+    decisions = dict(cert_epoch.decisions) if cert_epoch else {}
+
+    if order_gate is not None:
+        # 订单时刻裁定（采购时刻 + 续证事实 + 台账缺登）与版次门禁取并集，
+        # 订单裁决的严重度码优先用于审计留痕。
+        vetoed_set |= set(order_gate.vetoed_fixtures)
+        decisions.update(order_gate.decisions)
 
     compliant_raw: list[tuple[MergedImplantScore, ImplantSkuSpec, float]] = []
     vetoed_ids: list[str] = []
@@ -36,6 +43,9 @@ def filter_and_debias_implants(
             continue
         spec = catalog.get(item.fixture_id)
         if spec is None:
+            # 召回候选缺少商品主数据，同样不得进入可采结果，并保证划分守恒可审计。
+            vetoed_ids.append(item.fixture_id)
+            severity_map[item.fixture_id] = "CATALOG_MASTER_MISSING"
             continue
         p_clip = max(spec.portal_propensity, policy.ips_propensity_floor)
         raw_mult = (1.0 / p_clip) ** policy.ips_gamma

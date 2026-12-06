@@ -44,6 +44,12 @@ class DentalPolicySettings:
     variance_eps: float
     softmax_temperature: float
     veto_severity_order: tuple[str, ...]
+    # 临期续证与台账缺登裁定口径（均带默认值，旧测试以 8 参位置构造仍可用）
+    near_expiry_window_seconds: int = 2_592_000
+    renewal_pending_cover_seconds: int = 2_592_000
+    renewal_pending_block_on_coverage_gap: bool = True
+    enforce_ledger_registration: bool = True
+    idempotent_edition_replay: bool = True
 
 
 def load_dental_policy(policy_file: str | Path | None = None) -> DentalPolicySettings:
@@ -60,6 +66,13 @@ def load_dental_policy(policy_file: str | Path | None = None) -> DentalPolicySet
         variance_eps=float(raw["variance_eps"]),
         softmax_temperature=float(raw["softmax_temperature"]),
         veto_severity_order=tuple(str(s) for s in raw["veto_severity_order"]),
+        near_expiry_window_seconds=int(raw.get("near_expiry_window_seconds", 2_592_000)),
+        renewal_pending_cover_seconds=int(raw.get("renewal_pending_cover_seconds", 2_592_000)),
+        renewal_pending_block_on_coverage_gap=bool(
+            raw.get("renewal_pending_block_on_coverage_gap", True)
+        ),
+        enforce_ledger_registration=bool(raw.get("enforce_ledger_registration", True)),
+        idempotent_edition_replay=bool(raw.get("idempotent_edition_replay", True)),
     )
 
 
@@ -115,6 +128,11 @@ class ImplantLedgerDB:
         finally:
             conn.close()
 
+    def _ensure_column(self, conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
+        cols = {str(row["name"]) for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        if column not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
     def _ensure_schema(self) -> None:
         conn = self._open_conn()
         try:
@@ -126,7 +144,8 @@ class ImplantLedgerDB:
                     config_hash TEXT NOT NULL,
                     vetoed_fixtures_json TEXT NOT NULL,
                     severity_map_json TEXT NOT NULL,
-                    eval_ts INTEGER NOT NULL
+                    eval_ts INTEGER NOT NULL,
+                    optimistic_ver INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS cert_head_state (
                     channel_key TEXT PRIMARY KEY,
@@ -153,8 +172,36 @@ class ImplantLedgerDB:
                     excluded_fixtures_json TEXT NOT NULL,
                     logged_ts INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS nmpa_cert_entries (
+                    cert_epoch INTEGER NOT NULL,
+                    fixture_id TEXT NOT NULL,
+                    cert_no TEXT NOT NULL,
+                    valid_until_ts INTEGER NOT NULL,
+                    recalled_batch INTEGER NOT NULL,
+                    scope_approved INTEGER NOT NULL,
+                    storage_hold INTEGER NOT NULL,
+                    renewal_status TEXT NOT NULL DEFAULT 'NONE',
+                    renewal_submitted_ts INTEGER,
+                    renewal_decision_ts INTEGER,
+                    renewed_valid_until_ts INTEGER,
+                    renewal_expected_decision_ts INTEGER,
+                    entry_json TEXT NOT NULL,
+                    PRIMARY KEY (cert_epoch, fixture_id)
+                );
+                CREATE TABLE IF NOT EXISTS cert_publish_idempotency (
+                    idempotency_key TEXT PRIMARY KEY,
+                    edition_name TEXT NOT NULL,
+                    cert_epoch INTEGER NOT NULL,
+                    config_hash TEXT NOT NULL,
+                    optimistic_ver INTEGER NOT NULL,
+                    logged_ts INTEGER NOT NULL
+                );
                 """
             )
+            # 旧库平滑升级：审计单口径列与版次乐观锁列
+            self._ensure_column(conn, "veto_exclusions", "gate_criteria_json", "TEXT")
+            self._ensure_column(conn, "veto_exclusions", "adjudication_json", "TEXT")
+            self._ensure_column(conn, "nmpa_cert_versions", "optimistic_ver", "INTEGER NOT NULL DEFAULT 0")
         finally:
             conn.close()
 
@@ -170,8 +217,8 @@ class ImplantLedgerDB:
     def fetch_cert_versions(self) -> list[dict[str, Any]]:
         with self.atomic_ledger_tx(write_lock=False) as conn:
             rows = conn.execute(
-                "SELECT cert_epoch, edition_name, config_hash, vetoed_fixtures_json, severity_map_json, eval_ts "
-                "FROM nmpa_cert_versions ORDER BY cert_epoch ASC"
+                "SELECT cert_epoch, edition_name, config_hash, vetoed_fixtures_json, severity_map_json, "
+                "eval_ts, optimistic_ver FROM nmpa_cert_versions ORDER BY cert_epoch ASC"
             ).fetchall()
             return [dict(r) for r in rows]
 
@@ -190,12 +237,15 @@ class ImplantLedgerDB:
         compliant_fixtures: list[str],
         excluded_fixtures: list[dict[str, str]],
         logged_ts: int,
+        gate_criteria_json: str | None = None,
+        adjudication_json: str | None = None,
     ) -> None:
         with self.atomic_ledger_tx(write_lock=True) as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO veto_exclusions "
-                "(audit_ref, query_id, clinic_id, cert_epoch, config_hash, compliant_fixtures_json, excluded_fixtures_json, logged_ts) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "(audit_ref, query_id, clinic_id, cert_epoch, config_hash, compliant_fixtures_json, "
+                "excluded_fixtures_json, logged_ts, gate_criteria_json, adjudication_json) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     audit_ref,
                     query_id,
@@ -205,6 +255,8 @@ class ImplantLedgerDB:
                     json.dumps(compliant_fixtures, ensure_ascii=False),
                     json.dumps(excluded_fixtures, ensure_ascii=False),
                     logged_ts,
+                    gate_criteria_json,
+                    adjudication_json,
                 ),
             )
 
@@ -214,3 +266,47 @@ class ImplantLedgerDB:
                 "SELECT * FROM veto_exclusions ORDER BY logged_ts ASC, audit_ref ASC"
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def fetch_cert_version(self, cert_epoch: int) -> dict[str, Any] | None:
+        with self.atomic_ledger_tx(write_lock=False) as conn:
+            row = conn.execute(
+                "SELECT cert_epoch, edition_name, config_hash, vetoed_fixtures_json, "
+                "severity_map_json, eval_ts, optimistic_ver "
+                "FROM nmpa_cert_versions WHERE cert_epoch = ?",
+                (cert_epoch,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def fetch_cert_version_by_name(self, edition_name: str) -> dict[str, Any] | None:
+        with self.atomic_ledger_tx(write_lock=False) as conn:
+            row = conn.execute(
+                "SELECT cert_epoch, edition_name, config_hash, vetoed_fixtures_json, "
+                "severity_map_json, eval_ts, optimistic_ver "
+                "FROM nmpa_cert_versions WHERE edition_name = ?",
+                (edition_name,),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def fetch_ban_rules_for_epoch(self, cert_epoch: int) -> list[dict[str, Any]]:
+        with self.atomic_ledger_tx(write_lock=False) as conn:
+            rows = conn.execute(
+                "SELECT * FROM implant_ban_rules WHERE cert_epoch = ? ORDER BY fixture_id ASC",
+                (cert_epoch,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def fetch_cert_entries_for_epoch(self, cert_epoch: int) -> list[dict[str, Any]]:
+        with self.atomic_ledger_tx(write_lock=False) as conn:
+            rows = conn.execute(
+                "SELECT * FROM nmpa_cert_entries WHERE cert_epoch = ? ORDER BY fixture_id ASC",
+                (cert_epoch,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def fetch_idempotency_key(self, idempotency_key: str) -> dict[str, Any] | None:
+        with self.atomic_ledger_tx(write_lock=False) as conn:
+            row = conn.execute(
+                "SELECT * FROM cert_publish_idempotency WHERE idempotency_key = ?",
+                (idempotency_key,),
+            ).fetchone()
+            return dict(row) if row is not None else None

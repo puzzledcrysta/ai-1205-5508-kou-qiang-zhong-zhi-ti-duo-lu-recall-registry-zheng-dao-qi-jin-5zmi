@@ -16,7 +16,13 @@ from dental_implant_recall.dental_ips_debiaser import (
 from dental_implant_recall.fixture_lex_channel import FixtureLexChannelService, ImplantSkuSpec
 from dental_implant_recall.implant_fulfill_log import ImplantFulfillAudit, ImplantFulfillLogService
 from dental_implant_recall.implant_rrf_merger import ImplantRrfMergerService, MergedImplantPool
-from dental_implant_recall.reg_cert_veto_gate import CertEpochSnapshot, RegCertVetoGateService
+from dental_implant_recall.reg_cert_veto_gate import (
+    CertEpochSnapshot,
+    OrderGateContext,
+    OrderGateResult,
+    RegCertVetoGateService,
+    adjudicate_order_gate,
+)
 from dental_implant_recall.taper_spec_channel import TaperQuerySpec, TaperSpecChannelService
 
 
@@ -39,7 +45,31 @@ class DentalImplantProcurementEngine:
         self.ips_debiaser = DentalIpsDebiaserService(policy=self.policy)
         self.fulfill_logger = ImplantFulfillLogService(ledger=self.ledger, audit_dir=audit_dir)
         self.implant_catalog: dict[str, ImplantSkuSpec] = {}
-        self.active_cert_epoch: CertEpochSnapshot | None = None
+        # 重启/换版中断后从 WAL 头部恢复当前禁售版次（含续证事实），
+        # 保证新进程的召回入口立即按最新版次裁决。
+        self.active_cert_epoch: CertEpochSnapshot | None = self.cert_gate.restore_active_epoch()
+
+    def sync_active_epoch(self) -> CertEpochSnapshot | None:
+        """Reconcile the in-memory edition with the SQLite head pointer.
+
+        Covers cross-process edition switches and idempotent replays of a non-current
+        edition: whenever the persisted head differs, rebuild the active banned edition
+        (decisions + renewal facts) from the WAL ledger.
+        """
+        head = self.cert_gate.current_head()
+        if head is None:
+            return self.active_cert_epoch
+        current = self.active_cert_epoch
+        head_epoch = int(head["active_cert_epoch"])
+        if (
+            current is None
+            or current.cert_epoch != head_epoch
+            or current.config_hash != str(head["config_hash"])
+        ):
+            restored = self.cert_gate.restore_active_epoch()
+            if restored is not None:
+                self.active_cert_epoch = restored
+        return self.active_cert_epoch
 
     def load_implant_master(
         self,
@@ -64,15 +94,38 @@ class DentalImplantProcurementEngine:
         raw_certs: list[dict[str, Any]],
         eval_ts: int,
         expected_optimistic_ver: int | None = None,
+        idempotency_key: str | None = None,
     ) -> CertEpochSnapshot:
         snap = self.cert_gate.publish_cert_edition(
             edition_name=edition_name,
             raw_certs=raw_certs,
             eval_ts=eval_ts,
             expected_optimistic_ver=expected_optimistic_ver,
+            idempotency_key=idempotency_key,
         )
-        self.active_cert_epoch = snap
+        # 幂等重放可能返回非当前头部的旧版次：以 WAL 头部为准同步内存指针。
+        self.sync_active_epoch()
         return snap
+
+    def adjudicate_order(
+        self,
+        query_doc: dict[str, Any],
+        candidate_fixture_ids: list[str],
+        logged_ts: int,
+    ) -> OrderGateResult:
+        """Run the near-expiry renewal / ledger-missing ruling against the active edition."""
+        self.sync_active_epoch()
+        context = OrderGateContext.from_request(
+            query_doc,
+            logged_ts=logged_ts,
+            ledger_eval_ts=self.active_cert_epoch.eval_ts if self.active_cert_epoch else None,
+        )
+        entries = self.active_cert_epoch.entry_facts if self.active_cert_epoch else None
+        return self.cert_gate.adjudicate_order_gate(
+            candidate_fixture_ids=candidate_fixture_ids,
+            entries_by_fixture=entries,
+            context=context,
+        )
 
     def recall_for_clinic(
         self,
@@ -81,6 +134,7 @@ class DentalImplantProcurementEngine:
         top_k: int = 10,
         use_cache: bool = True,
     ) -> tuple[MergedImplantPool, DebiasedImplantPool, ImplantFulfillAudit]:
+        self.sync_active_epoch()
         qid = str(query_doc["query_id"])
         cid = str(query_doc["clinic_id"])
         search_text = str(query_doc["search_text"])
@@ -102,12 +156,18 @@ class DentalImplantProcurementEngine:
             cert_epoch=self.active_cert_epoch,
             use_cache=use_cache,
         )
+
+        # 诊所植体召回入口的订单时刻合规裁定：采购时刻 + 续证事实 + 台账缺登。
+        candidate_ids = [item.fixture_id for item in merged.items]
+        order_gate = self.adjudicate_order(query_doc, candidate_ids, logged_ts=logged_ts)
+
         debiased = self.ips_debiaser.debias_and_gate(
             clinic_id=cid,
             merged_pool=merged,
             catalog=self.implant_catalog,
             cert_epoch=self.active_cert_epoch,
             use_cache=use_cache,
+            order_gate=order_gate,
         )
         audit = self.fulfill_logger.record_audit(
             merged_pool=merged,
@@ -115,6 +175,7 @@ class DentalImplantProcurementEngine:
             catalog=self.implant_catalog,
             cert_epoch=self.active_cert_epoch,
             logged_ts=logged_ts,
+            order_gate=order_gate,
         )
         return merged, debiased, audit
 

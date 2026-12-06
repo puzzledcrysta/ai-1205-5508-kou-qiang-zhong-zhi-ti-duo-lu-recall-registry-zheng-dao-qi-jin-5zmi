@@ -13,7 +13,15 @@
   "veto_severity_order": [
     "RECALLED_BATCH",
     "CERT_EXPIRED",
+    "CERT_LEDGER_MISSING",
+    "CERT_RENEWAL_REJECTED",
     "SCOPE_MISMATCH",
-    "COLD_STORAGE_HOLD"
-  ]
+    "COLD_STORAGE_HOLD",
+    "CERT_NEAR_EXPIRY_RENEWAL_PENDING"
+  ],
+  "near_expiry_window_seconds": 2592000,
+  "renewal_pending_cover_seconds": 2592000,
+  "renewal_pending_block_on_coverage_gap": true,
+  "enforce_ledger_registration": true,
+  "idempotent_edition_replay": true
 }

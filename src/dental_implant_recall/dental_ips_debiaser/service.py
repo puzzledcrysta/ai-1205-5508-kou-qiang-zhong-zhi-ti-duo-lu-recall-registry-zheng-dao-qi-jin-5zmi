@@ -13,7 +13,7 @@ from dental_implant_recall.dental_ips_debiaser.position_debiaser import (
 )
 from dental_implant_recall.fixture_lex_channel.contracts import ImplantSkuSpec
 from dental_implant_recall.implant_rrf_merger.contracts import MergedImplantPool
-from dental_implant_recall.reg_cert_veto_gate.contracts import CertEpochSnapshot
+from dental_implant_recall.reg_cert_veto_gate.contracts import CertEpochSnapshot, OrderGateResult
 
 
 class DentalIpsDebiaserService:
@@ -36,12 +36,16 @@ class DentalIpsDebiaserService:
         catalog: dict[str, ImplantSkuSpec],
         cert_epoch: CertEpochSnapshot | None,
         use_cache: bool = True,
+        order_gate: OrderGateResult | None = None,
     ) -> DebiasedImplantPool:
         cfg_hash = cert_epoch.config_hash if cert_epoch else merged_pool.config_hash
         epoch_num = cert_epoch.cert_epoch if cert_epoch else merged_pool.cert_epoch
         self._evict_if_cert_changed(cfg_hash)
 
         key = f"{cfg_hash}:{clinic_id}:{merged_pool.query_id}"
+        if order_gate is not None:
+            # 采购时刻/手术日/阈值不同会改变临期裁定，缓存键必须绑定订单口径指纹。
+            key = f"{key}:og:{order_gate.cache_fragment}"
         if use_cache and key in self._pool_memo:
             prev = self._pool_memo[key]
             return DebiasedImplantPool(
@@ -61,6 +65,7 @@ class DentalIpsDebiaserService:
             catalog=catalog,
             cert_epoch=cert_epoch,
             policy=self._policy,
+            order_gate=order_gate,
         )
         gate_status = "COMPLIANT_AVAILABLE" if choices else "NO_COMPLIANT_FIXTURES"
         pool = DebiasedImplantPool(

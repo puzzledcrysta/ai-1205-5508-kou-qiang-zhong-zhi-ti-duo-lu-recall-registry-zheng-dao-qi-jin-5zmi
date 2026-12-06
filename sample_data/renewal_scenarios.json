@@ -1,0 +1,160 @@
+{
+  "anchor_ts": 1800000000,
+  "day_seconds": 86400,
+  "edition_name": "nmpa-2027-renewal-ed3",
+  "publish_eval_ts": 1799999900,
+  "certificates": [
+    {
+      "cert_no": "NMPA-2022-3170101",
+      "fixture_id": "IMP-STR-BLT-4110",
+      "valid_until_ts": 1800864000,
+      "recalled_batch": false,
+      "scope_approved": true,
+      "storage_hold": false,
+      "renewal_status": "PENDING_REVIEW",
+      "renewal_submitted_ts": 1799568000,
+      "renewal_expected_decision_ts": 1800950400
+    },
+    {
+      "cert_no": "NMPA-2022-3170202",
+      "fixture_id": "IMP-NOB-ACT-4310",
+      "valid_until_ts": 1800432000,
+      "recalled_batch": false,
+      "scope_approved": true,
+      "storage_hold": false,
+      "renewal_status": "PENDING_REVIEW",
+      "renewal_submitted_ts": 1799740800
+    },
+    {
+      "cert_no": "NMPA-2023-3170404",
+      "fixture_id": "IMP-DEN-SL-4110",
+      "valid_until_ts": 1801296000,
+      "recalled_batch": false,
+      "scope_approved": true,
+      "storage_hold": false,
+      "renewal_status": "APPROVED",
+      "renewal_submitted_ts": 1798000000,
+      "renewal_decision_ts": 1799900000,
+      "renewed_valid_until_ts": 1957680000
+    },
+    {
+      "cert_no": "NMPA-2021-3170303",
+      "fixture_id": "IMP-OST-TS3-4510",
+      "valid_until_ts": 1800000000,
+      "recalled_batch": false,
+      "scope_approved": true,
+      "storage_hold": false,
+      "renewal_status": "NONE"
+    },
+    {
+      "cert_no": "NMPA-2022-3170101",
+      "fixture_id": "IMP-STR-BLT-3312",
+      "valid_until_ts": 1834560000,
+      "recalled_batch": false,
+      "scope_approved": true,
+      "storage_hold": false,
+      "renewal_status": "NONE"
+    }
+  ],
+  "extra_implants": [
+    {
+      "fixture_id": "IMP-REN-MISS-4110",
+      "brand": "RenewalMissing",
+      "model_name": "台账缺登演示种植体 Ø4.1x10mm",
+      "surface": "SLA",
+      "connection_type": "CONICAL_HEX",
+      "diameter_mm": 4.1,
+      "length_mm": 10.0,
+      "bone_density_classes": ["D2", "D3"],
+      "spec_aliases": ["缺登型号", "4.1*10"],
+      "clinical_score": 0.88,
+      "portal_slot": 9,
+      "portal_propensity": 0.2,
+      "cert_no": "NMPA-MISSING-0000"
+    }
+  ],
+  "orders": [
+    {
+      "key": "safe_pending_covered",
+      "logged_ts": 1800000101,
+      "query": {
+        "query_id": "REN-Q-SAFE-01",
+        "clinic_id": "CLINIC-BJ-01",
+        "search_text": "士卓曼骨水平 4.1*10 锥形种植体",
+        "target_diameter_mm": 4.1,
+        "target_length_mm": 10.0,
+        "bone_density": "D3",
+        "preferred_connection": "CONICAL_HEX",
+        "purchase_ts": 1800000000,
+        "surgery_ts": 1800604800
+      },
+      "expect_retained": ["IMP-STR-BLT-4110"],
+      "expect_severity": {"IMP-NOB-ACT-4310": "CERT_NEAR_EXPIRY_RENEWAL_PENDING"}
+    },
+    {
+      "key": "risky_pending_coverage_gap",
+      "logged_ts": 1800000102,
+      "query": {
+        "query_id": "REN-Q-RISKY-02",
+        "clinic_id": "CLINIC-SH-02",
+        "search_text": "诺贝尔active 4.3*10 锥形自攻",
+        "target_diameter_mm": 4.3,
+        "target_length_mm": 10.0,
+        "bone_density": "D3",
+        "preferred_connection": "CONICAL_HEX",
+        "purchase_ts": 1800000000,
+        "surgery_ts": 1801728000
+      },
+      "expect_blocked": ["IMP-NOB-ACT-4310"],
+      "expect_severity": {"IMP-NOB-ACT-4310": "CERT_NEAR_EXPIRY_RENEWAL_PENDING"}
+    },
+    {
+      "key": "approved_renewal_retained",
+      "logged_ts": 1800000103,
+      "query": {
+        "query_id": "REN-Q-APPROVED-03",
+        "clinic_id": "CLINIC-BJ-01",
+        "search_text": "登腾SuperLine 4.1*10 双螺纹",
+        "target_diameter_mm": 4.1,
+        "target_length_mm": 10.0,
+        "bone_density": "D3",
+        "preferred_connection": "CONICAL_HEX",
+        "purchase_ts": 1800000000,
+        "surgery_ts": 1803456000
+      },
+      "expect_retained": ["IMP-DEN-SL-4110"]
+    },
+    {
+      "key": "ledger_missing_blocked",
+      "logged_ts": 1800000104,
+      "query": {
+        "query_id": "REN-Q-MISSING-04",
+        "clinic_id": "CLINIC-GZ-03",
+        "search_text": "缺登型号 4.1*10",
+        "target_diameter_mm": 4.1,
+        "target_length_mm": 10.0,
+        "bone_density": "D2",
+        "preferred_connection": "CONICAL_HEX",
+        "purchase_ts": 1800000000
+      },
+      "expect_blocked": ["IMP-REN-MISS-4110"],
+      "expect_severity": {"IMP-REN-MISS-4110": "CERT_LEDGER_MISSING"}
+    },
+    {
+      "key": "natural_expiry_boundary",
+      "logged_ts": 1800000105,
+      "query": {
+        "query_id": "REN-Q-EXPIRED-05",
+        "clinic_id": "CLINIC-SH-02",
+        "search_text": "奥齿泰ts3 4.5*10",
+        "target_diameter_mm": 4.5,
+        "target_length_mm": 10.0,
+        "bone_density": "D3",
+        "preferred_connection": "CONICAL_HEX",
+        "purchase_ts": 1800000000
+      },
+      "expect_blocked": ["IMP-OST-TS3-4510"],
+      "expect_severity": {"IMP-OST-TS3-4510": "CERT_EXPIRED"}
+    }
+  ]
+}

@@ -34,6 +34,7 @@ class DentalApiDispatcher:
             ("POST", "/dental/v1/recall"): ("Multi-channel implant recall with NMPA gating", self._ep_recall),
             ("POST", "/dental/v1/certs/publish"): ("Publish NMPA certificate ledger epoch", self._ep_publish_certs),
             ("POST", "/dental/v1/certs/revoke"): ("Revoke or expire specific implant batches", self._ep_revoke_certs),
+            ("POST", "/dental/v1/gate/adjudicate"): ("Order-time near-expiry renewal and ledger-missing ruling", self._ep_adjudicate_gate),
             ("POST", "/dental/v1/aliases/normalize"): ("Normalize diameter and brand aliases", self._ep_normalize_aliases),
             ("POST", "/dental/v1/eval/metrics"): ("Evaluate compliant recall pool metrics", self._ep_eval_metrics),
             ("GET", "/dental/v1/audit/records"): ("Fetch NMPA exclusion audit records", self._ep_audit_records),
@@ -55,9 +56,22 @@ class DentalApiDispatcher:
             return HTTPStatus.BAD_REQUEST, {"ok": False, "code": "BAD_INPUT", "data": {"summary": str(exc)}}
 
     def _ep_healthz(self, _: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        active = self.engine.sync_active_epoch()
         return HTTPStatus.OK, {
             "service": "dental_implant_recall",
             "cert_head": self.engine.cert_gate.current_head(),
+            "active_epoch_restored": active is not None,
+            "active_cert_epoch": (
+                {
+                    "cert_epoch": active.cert_epoch,
+                    "edition_name": active.edition_name,
+                    "config_hash": active.config_hash,
+                    "optimistic_ver": active.optimistic_ver,
+                    "vetoed_fixture_count": len(active.vetoed_fixtures),
+                }
+                if active is not None
+                else None
+            ),
         }
 
     def _ep_routes(self, _: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -83,6 +97,9 @@ class DentalApiDispatcher:
             "merged_count": len(merged.items),
             "compliant_choices": [c.to_dict() for c in deb.compliant_choices],
             "vetoed_fixtures": list(deb.vetoed_fixtures),
+            "gate_criteria": aud.gate_criteria,
+            "adjudication": list(aud.adjudication),
+            "order_gate_consistent": aud.order_gate_consistent,
             "audit": aud.to_dict(),
         }
 
@@ -92,19 +109,33 @@ class DentalApiDispatcher:
             raw_certs=body["certificates"],
             eval_ts=int(body.get("eval_ts", 1768000000)),
             expected_optimistic_ver=body.get("expected_optimistic_ver"),
+            idempotency_key=body.get("idempotency_key"),
         )
         return HTTPStatus.OK, {
             "cert_epoch": snap.cert_epoch,
             "edition_name": snap.edition_name,
             "config_hash": snap.config_hash,
             "optimistic_ver": snap.optimistic_ver,
+            "idempotent_replay": snap.idempotent_replay,
             "vetoed_fixtures": sorted(snap.vetoed_fixtures),
         }
 
     def _ep_revoke_certs(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         eval_ts = int(body.get("eval_ts", 1768001000))
-        revoked_certs = [
-            {
+        renewal_keys = (
+            "renewal_status",
+            "renewal_submitted_ts",
+            "renewal_decision_ts",
+            "renewed_valid_until_ts",
+            "renewal_expected_decision_ts",
+            "renewal_pending",
+            "renewal_approved",
+            "renewed",
+            "renewal_rejected",
+        )
+        revoked_certs = []
+        for item in body["revocations"]:
+            cert = {
                 "cert_no": str(item.get("cert_no", "NMPA-REVOKED")),
                 "fixture_id": str(item["fixture_id"]),
                 "valid_until_ts": int(item.get("valid_until_ts", eval_ts - 10)),
@@ -112,20 +143,50 @@ class DentalApiDispatcher:
                 "scope_approved": bool(item.get("scope_approved", False)),
                 "storage_hold": bool(item.get("storage_hold", False)),
             }
-            for item in body["revocations"]
-        ]
+            for key in renewal_keys:
+                if key in item and item[key] is not None:
+                    cert[key] = item[key]
+            revoked_certs.append(cert)
         snap = self.engine.publish_nmpa_certs(
             edition_name=str(body["edition_name"]),
             raw_certs=revoked_certs,
             eval_ts=eval_ts,
             expected_optimistic_ver=body.get("expected_optimistic_ver"),
+            idempotency_key=body.get("idempotency_key"),
         )
         return HTTPStatus.OK, {
             "cert_epoch": snap.cert_epoch,
             "config_hash": snap.config_hash,
             "optimistic_ver": snap.optimistic_ver,
+            "idempotent_replay": snap.idempotent_replay,
             "vetoed_fixtures": sorted(snap.vetoed_fixtures),
         }
+
+    def _ep_adjudicate_gate(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        candidate_ids = (
+            body.get("fixture_ids")
+            or body.get("candidate_fixtures")
+            or body.get("candidates")
+            or body.get("fixtures")
+            or []
+        )
+        if isinstance(candidate_ids, str):
+            candidate_ids = [candidate_ids]
+        normalized_ids: list[str] = []
+        for item in candidate_ids:
+            if isinstance(item, dict):
+                fid = item.get("fixture_id") or item.get("id")
+                if fid is not None:
+                    normalized_ids.append(str(fid))
+            else:
+                normalized_ids.append(str(item))
+        logged_ts = int(body.get("logged_ts", body.get("purchase_ts", 0)))
+        result = self.engine.adjudicate_order(
+            query_doc=body,
+            candidate_fixture_ids=normalized_ids,
+            logged_ts=logged_ts,
+        )
+        return HTTPStatus.OK, result.to_dict()
 
     def _ep_normalize_aliases(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if "alias_equivalences" in body:
